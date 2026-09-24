@@ -1,7 +1,9 @@
 # Dashboard & Gold Mart Overhaul Plan
 
 Analysis pass over the current gold layer + dashboard, done 2026-08-14.
-No code changed yet - this is the plan to review before implementation starts.
+**Status 2026-09-23: implemented on `streamlit-dev` and merged to `main`** - dashboard
+redesigned as the two-page Raid Finder + All Analytics shape below; 4.1/4.2/4.3/4.4/4.5/4.6/4.8
+shipped; 4.7 held (DC kept as the floor), 4.9 held (silver refresh cost), 4.10 skipped. Original analysis retained below.
 
 ## 1. Current state
 
