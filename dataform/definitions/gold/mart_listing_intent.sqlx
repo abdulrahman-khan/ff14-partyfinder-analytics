@@ -12,14 +12,15 @@ config {
     rowConditions: [
       "sessions > 0",
       "practice + reclear_farm + blind_prog = sessions",
-      "ABS(practice_pct + reclear_farm_pct + blind_prog_pct - 100) < 0.2"
+      "ABS(practice_pct + reclear_farm_pct + blind_prog_pct - 100) < 0.2",
+      "fill_rate_pct IS NULL OR fill_rate_pct BETWEEN 0 AND 100"
     ]
   },
   columns: {
     pf_region: "Region the listing was posted in",
     pf_datacenter: "Datacenter the listing was posted on",
     content_category: "savage / ultimate / extreme / unreal / alliance / chaotic / other",
-    duty: "Duty name (hashed key)",
+    duty: "Duty name (joined from dim_duties)",
     reset_week: "FFXIV reset week (Tuesday 08:00 UTC)",
     intent: "practice / reclear_farm / blind_prog",
     sessions: "Total listing sessions in this bucket",
@@ -30,7 +31,8 @@ config {
     reclear_farm_pct: "reclear_farm / sessions * 100",
     blind_prog_pct: "blind_prog / sessions * 100",
     sessions_filled: "Sessions inferred to have filled",
-    fill_rate_pct: "sessions_filled / sessions * 100",
+    sessions_resolved: "Resolved sessions (filled + expired_partial); excludes still-live",
+    fill_rate_pct: "sessions_filled / sessions_resolved * 100 (resolved = filled + expired_partial; still-live sessions excluded)",
     median_time_to_fill_min: "Median minutes from post to full over filled sessions (APPROX p50)"
   }
 }
@@ -72,6 +74,7 @@ agg AS (
     COUNTIF(intent = 'reclear_farm') AS reclear_farm,
     COUNTIF(intent = 'blind_prog') AS blind_prog,
     COUNTIF(outcome = 'filled') AS sessions_filled,
+    COUNTIF(outcome IN ('filled', 'expired_partial')) AS sessions_resolved,
     APPROX_QUANTILES(time_to_full_min, 10)[OFFSET(5)] AS median_time_to_fill_min
   FROM base
   GROUP BY 1, 2, 3, 4, 5, 6
@@ -92,6 +95,7 @@ SELECT
   ROUND(reclear_farm * 100.0 / sessions, 1) AS reclear_farm_pct,
   ROUND(blind_prog * 100.0 / sessions, 1) AS blind_prog_pct,
   sessions_filled,
-  ROUND(COALESCE(sessions_filled * 100.0 / sessions, 0), 1) AS fill_rate_pct,
+  sessions_resolved,
+  ROUND(SAFE_DIVIDE(sessions_filled * 100.0, sessions_resolved), 1) AS fill_rate_pct,
   median_time_to_fill_min
 FROM agg
