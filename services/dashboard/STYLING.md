@@ -47,7 +47,7 @@ It applies a transparent background and muted axes/legend so charts sit cleanly 
 - Wide layout (`layout="wide"`) on every page.
 - **Two pages**, each with its own sidebar filter chain:
   - `streamlit_app.py` ("Raid Finder", the main/default page) - scopes everything to one fight: Region -> Datacenter -> Content (Savage/Ultimate) -> My Fight -> My Role. No tabs; the page is one scrolldown of sections (KPI header, Prime Hours, Roles, Popularity, ILvl Gating, Intent), each scoped to the sidebar's current selection.
-  - `pages/2_All_Analytics.py` ("All Analytics") - general, non-fight-specific signals: Region -> Datacenter only, then `st.tabs` (Overview, Fill Outcomes, Travel, Tags), one analytical question each.
+  - `pages/2_All_Analytics.py` ("All Analytics") - general, non-fight-specific signals: Region -> Datacenter only, then `st.tabs` (Overview, Compare DCs, Fill Outcomes, Travel, Tags), one analytical question each.
   - `pages/1_FAQ.py` - static, no filters.
 - Filters are `st.selectbox`es driven off the actual mart data (not `reference/worlds.csv`) and default to **NA / Aether** via `data.DEFAULT_REGION` / `DEFAULT_DATACENTER`. Every interactive widget carries a unique `key=` (widgets can render more than once per run, so duplicate labels/keys collide) - and the same `key` (e.g. `flt_region`, `flt_dc`) is intentionally reused across both pages so the selection carries over when a viewer switches pages.
 - KPIs use `st.metric` rows; values render gold via the injected CSS.
