@@ -18,13 +18,28 @@ from theme import (
     ACCENT_BLUE as BLUE,
 )
 from theme import (
+    ACCENT_GOLD,
     ACCENT_GREEN,
     ACCENT_PURPLE,
+    ACCENT_RED,
     HEATMAP_SCHEME,
     OUTCOME_COLORS,
+    TEXT_PRIMARY,
+    TEXT_SECONDARY,
     inject_css,
     style_chart,
 )
+
+# Categorical palette for the six listing tags - STYLING.md forbids default
+# Altair schemes; six theme accents, one per tag, in tag order.
+TAG_COLORS = [
+    ACCENT_GOLD,  # Loot
+    ACCENT_GREEN,  # Clear
+    BLUE,  # 1/job
+    ACCENT_PURPLE,  # Weekly
+    ACCENT_RED,  # Completion
+    TEXT_SECONDARY,  # Incomplete
+]
 
 st.set_page_config(page_title="All Analytics - FFXIV Party Finder", page_icon="📊", layout="wide")
 inject_css()
@@ -150,10 +165,79 @@ def render_overview(funnel_dc, heatmap_dc, duty_dc, datacenter):
         )
         labels = (
             alt.Chart(by_cat)
-            .mark_text(align="left", baseline="middle", dx=5, fontSize=11, color="#E6E6E6")
+            .mark_text(align="left", baseline="middle", dx=5, fontSize=11, color=TEXT_PRIMARY)
             .encode(text=alt.Text("sessions:Q", format=","))
         )
         st.altair_chart(style_chart(bars + labels), width="stretch")
+
+
+# -------------------------------------------------------- Tab: Compare Data Centers
+
+
+def render_compare_dc(funnel_region, heatmap_region, region):
+    """Pandas rollup of every DC in the region - no new mart (spec 4.8)."""
+    st.subheader(f"Every data center in {region}, at a glance")
+    st.caption(
+        "Resolved fill rate (filled / resolved, excluding flash/live/multiparty) against "
+        "listing volume. A small bubble in the top-right is a fast-filling but thin market."
+    )
+    if funnel_region.empty:
+        st.info("No data for this region yet.")
+        return
+    agg = funnel_region.groupby("pf_datacenter", as_index=False)[
+        ["sessions", "filled", "expired_partial"]
+    ].sum()
+    agg["resolved"] = agg["filled"] + agg["expired_partial"]
+    agg = agg[agg["resolved"] > 0].copy()
+    agg["fill_rate_pct"] = (agg["filled"] / agg["resolved"] * 100).round(1)
+    if heatmap_region is not None and not heatmap_region.empty:
+        by_hour = (
+            heatmap_region.groupby(["pf_datacenter", "post_hour"])["listings_posted"]
+            .sum()
+            .reset_index()
+        )
+        busiest = by_hour.loc[by_hour.groupby("pf_datacenter")["listings_posted"].idxmax()].assign(
+            busiest_hour=lambda d: d["post_hour"].astype(int).map(lambda h: f"{h:02d}:00")
+        )[["pf_datacenter", "busiest_hour"]]
+        agg = agg.merge(busiest, on="pf_datacenter", how="left")
+    chart = (
+        alt.Chart(agg)
+        .mark_circle(opacity=0.8)
+        .encode(
+            x=alt.X("sessions:Q", title="Listing sessions", scale=alt.Scale(type="log")),
+            y=alt.Y("fill_rate_pct:Q", title="Resolved fill rate (%)"),
+            color=alt.Color(
+                "pf_datacenter:N",
+                scale=alt.Scale(
+                    range=[
+                        ACCENT_GOLD,
+                        BLUE,
+                        ACCENT_GREEN,
+                        ACCENT_RED,
+                        ACCENT_PURPLE,
+                        TEXT_SECONDARY,
+                    ]
+                ),
+                legend=alt.Legend(title="DC"),
+            ),
+            size=alt.Size("resolved:Q", title="Resolved sessions", legend=None),
+            tooltip=[
+                alt.Tooltip("pf_datacenter:N", title="Data center"),
+                alt.Tooltip("sessions:Q", title="Sessions", format=","),
+                alt.Tooltip("fill_rate_pct:Q", title="Fill rate", format=".1f"),
+                alt.Tooltip("busiest_hour:N", title="Busiest hour"),
+            ],
+        )
+        .properties(height=360)
+    )
+    st.altair_chart(style_chart(chart), width="stretch")
+    ranked = agg.sort_values("fill_rate_pct", ascending=False)
+    st.caption(
+        "Fastest-filling DC: "
+        + " > ".join(
+            f"{r.pf_datacenter} ({r.fill_rate_pct:.0f}%)" for r in ranked.head(3).itertuples()
+        )
+    )
 
 
 # ------------------------------------------------------------- Tab: Fill Outcomes
@@ -345,7 +429,7 @@ def render_listing_tags(tags_dc, datacenter):
             color=alt.Color(
                 "tag_label:N",
                 title="Tag",
-                scale=alt.Scale(domain=tag_order, scheme="tableau10"),
+                scale=alt.Scale(domain=tag_order, range=TAG_COLORS),
             ),
             tooltip=[
                 alt.Tooltip("duty:N", title="Duty"),
@@ -374,7 +458,7 @@ def render_listing_tags(tags_dc, datacenter):
             color=alt.Color(
                 "tag_label:N",
                 title="Tag",
-                scale=alt.Scale(domain=tag_order, scheme="tableau10"),
+                scale=alt.Scale(domain=tag_order, range=TAG_COLORS),
             ),
             tooltip=[
                 alt.Tooltip("reset_week:T", title="Week"),
@@ -416,15 +500,19 @@ def dc_mask(df):
 
 funnel_dc = dc_mask(funnel)
 heatmap_dc = dc_mask(heatmap)
+funnel_region = funnel[funnel["pf_region"] == region]
+heatmap_region = heatmap[heatmap["pf_region"] == region]
 duty_dc = dc_mask(duty_trends)
 travel_dc = dc_mask(travel)
 tags_dc = dc_mask(tags)
 
-tab_overview, tab_outcomes, tab_travel, tab_tags = st.tabs(
-    ["📊 Overview", "✅ Fill Outcomes", "🎯 Travel", "🏷️ Tags"]
+tab_overview, tab_compare, tab_outcomes, tab_travel, tab_tags = st.tabs(
+    ["📊 Overview", "🌍 Compare DCs", "✅ Fill Outcomes", "🎯 Travel", "🏷️ Tags"]
 )
 with tab_overview:
     render_overview(funnel_dc, heatmap_dc, duty_dc, datacenter)
+with tab_compare:
+    render_compare_dc(funnel_region, heatmap_region, region)
 with tab_outcomes:
     render_outcomes(funnel_dc, datacenter)
 with tab_travel:
