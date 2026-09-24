@@ -25,6 +25,7 @@ from theme import (
 from theme import (
     ACCENT_GREEN,
     ACCENT_PURPLE,
+    ACCENT_RED,
     CURRENT_SAVAGE_TIER,
     HEATMAP_SCHEME,
     ROLE_COLORS,
@@ -291,6 +292,54 @@ with right:
                 f"{best_sat['avg_concurrent']:.1f} avg competing listings"
             )
 
+st.markdown("**Time-to-fill distribution**")
+st.caption(
+    "Histogram of fill speed for this fight in the recent window - a fast median with a "
+    "fat right tail means flash-post-and-pray, a tight one means reliable fills. "
+    "Censored (live/flash) sessions can't be timed and are reported separately."
+)
+dist = pd.DataFrame(
+    {
+        "bucket": ["<15m", "15-30m", "30-60m", "60-120m", ">120m"],
+        "count": [
+            int(ttf["ttf_lt_15"].sum()) if not ttf.empty else 0,
+            int(ttf["ttf_15_30"].sum()) if not ttf.empty else 0,
+            int(ttf["ttf_30_60"].sum()) if not ttf.empty else 0,
+            int(ttf["ttf_60_120"].sum()) if not ttf.empty else 0,
+            int(ttf["ttf_gt_120"].sum()) if not ttf.empty else 0,
+        ],
+    }
+)
+total_filled = int(dist["count"].sum())
+if total_filled == 0:
+    st.info("No filled sessions for this fight in the recent window.")
+else:
+    dist["pct"] = (dist["count"] / total_filled * 100).round(1)
+    chart = (
+        alt.Chart(dist)
+        .mark_bar()
+        .encode(
+            x=alt.X("bucket:N", title="Time-to-fill", sort=None),
+            y=alt.Y("count:Q", title="Filled sessions"),
+            color=alt.Color(
+                "bucket:N",
+                scale=alt.Scale(
+                    domain=dist["bucket"].tolist(),
+                    range=[ACCENT_GREEN, ACCENT_GREEN, BLUE, ACCENT_RED, ACCENT_RED],
+                ),
+                legend=None,
+            ),
+            tooltip=[
+                alt.Tooltip("bucket:N", title="Bucket"),
+                alt.Tooltip("count:Q", title="Count", format=","),
+                alt.Tooltip("pct:Q", title="Share", format=".1f"),
+            ],
+        )
+        .properties(height=220)
+    )
+    st.altair_chart(style_chart(chart), width="stretch")
+    st.caption(f"Censored (live/flash) share: {float(ttf['censored_pct'].mean()):.0f}%")
+
 st.divider()
 
 # --------------------------------------------------------------------------- Roles
@@ -475,6 +524,59 @@ else:
                 )
                 st.altair_chart(style_chart(chart), width="stretch")
 
+        st.markdown("**Volume trend with anomaly detection**")
+        st.caption(
+            "Trailing 4-week rolling average smooths week-to-week noise. "
+            "Red dots flag weeks deviating \u22652\u03c3 from the rolling average - "
+            "patch hype, tier decay, or a data gap worth checking."
+        )
+        vol = trend_range[trend_range["listings"] > 0].copy()
+        if vol.empty:
+            st.info("No volume data in this range.")
+        else:
+            vol["anomaly"] = vol["is_volume_anomaly"].fillna(False)
+            base_line = (
+                alt.Chart(vol)
+                .mark_line(point=True, color=BLUE, strokeWidth=2)
+                .encode(
+                    x=alt.X("reset_week:T", title="Reset week"),
+                    y=alt.Y("listings:Q", title="Listings"),
+                    tooltip=[
+                        alt.Tooltip("reset_week:T", title="Week"),
+                        alt.Tooltip("listings:Q", title="Listings", format=","),
+                        alt.Tooltip("listings_zscore:Q", title="Z-score", format=".2f"),
+                    ],
+                )
+            )
+            roll_line = (
+                alt.Chart(vol)
+                .mark_line(point=False, color=ACCENT_PURPLE, strokeWidth=2, strokeDash=[6, 4])
+                .encode(
+                    x=alt.X("reset_week:T", title="Reset week"),
+                    y=alt.Y("rolling_avg_listings_4wk:Q", title="Listings"),
+                    tooltip=[
+                        alt.Tooltip("reset_week:T", title="Week"),
+                        alt.Tooltip(
+                            "rolling_avg_listings_4wk:Q", title="4wk rolling avg", format=".0f"
+                        ),
+                    ],
+                )
+            )
+            anomaly_pts = (
+                alt.Chart(vol[vol["anomaly"]])
+                .mark_circle(color=ACCENT_RED, size=120)
+                .encode(
+                    x=alt.X("reset_week:T", title="Reset week"),
+                    y=alt.Y("listings:Q", title="Listings"),
+                    tooltip=[
+                        alt.Tooltip("reset_week:T", title="Week"),
+                        alt.Tooltip("listings:Q", title="Listings", format=","),
+                        alt.Tooltip("listings_zscore:Q", title="Z-score", format=".2f"),
+                    ],
+                )
+            )
+            st.altair_chart(style_chart(base_line + roll_line + anomaly_pts), width="stretch")
+
 st.divider()
 
 # --------------------------------------------------------------------------- ILvl Gating
@@ -537,8 +639,16 @@ else:
 
     by_intent = (
         itt.groupby("intent", as_index=False)
-        .agg(sessions=("sessions", "sum"), sessions_filled=("sessions_filled", "sum"))
-        .assign(fill_rate_pct=lambda d: (d["sessions_filled"] / d["sessions"] * 100).round(1))
+        .agg(
+            sessions=("sessions", "sum"),
+            sessions_filled=("sessions_filled", "sum"),
+            sessions_resolved=("sessions_resolved", "sum"),
+        )
+        .assign(
+            fill_rate_pct=lambda d: (
+                d["sessions_filled"] / d["sessions_resolved"].replace(0, pd.NA) * 100
+            ).round(1)
+        )
     )
     if by_intent.empty:
         st.info("No fill data for this fight.")
