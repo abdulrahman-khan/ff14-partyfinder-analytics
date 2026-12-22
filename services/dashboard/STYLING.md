@@ -61,5 +61,5 @@ It applies a transparent background and muted axes/legend so charts sit cleanly 
 - `theme.py` - palette constants, `ROLE_COLORS`, `OUTCOME_COLORS`, `style_chart`, `inject_css` (Inter font + tab/sidebar CSS), `CURRENT_SAVAGE_TIER`.
 - `data.py` - shared BigQuery loading, `WEEKDAY_ORDER`, filter defaults.
 - `streamlit_app.py` - main page: one fight-scoped view, sidebar filters drive every section.
-- `pages/2_All_Analytics.py` - general analytics: sidebar Region/DC filters + four tabs.
+- `pages/2_All_Analytics.py` - general analytics: sidebar Region/DC filters + five tabs.
 - `pages/1_FAQ.py` - static FAQ/About page.

@@ -97,8 +97,13 @@ Data is refined in three layers that separate raw capture from cleaning from bus
 | `mart_time_to_fill` | When should I post to fill my party fastest? |
 | `mart_role_demand` | Which role is the bottleneck right now? |
 | `mart_activity_heatmap` | When is Party Finder busiest on my data center? |
+| `mart_market_saturation` | Am I competing with many other groups for this fight right now? |
 | `mart_duty_trends` | How have popularity, fill rate, and speed for a duty on my DC moved through patch history? |
 | `mart_role_trends` | Has the role bottleneck on my DC eased or worsened over patches? |
+| `mart_ilvl_gating` | Does the gear gate ease as the tier ages, and do over-geared listings fill faster? |
+| `mart_listing_intent` | Is this fight's pool practice, reclear-farm, or blind prog - and how does each fill? |
+| `mart_travel_demand` | How much of my DC's traffic is imported from other DCs or regions? |
+| `mart_listing_tags` | What description tags do players use, and how do they shift across the tier? |
 | `mart_fill_funnel` | What share of listings ever fill (the denominator behind every fill metric)? |
 
 Full table grains, metrics, and the lifecycle model are documented in [docs/gold_marts.md](docs/gold_marts.md).
@@ -107,21 +112,16 @@ Full table grains, metrics, and the lifecycle model are documented in [docs/gold
 
 ## Getting started
 
-Full setup is in [docs/architecture.md](docs/architecture.md).
-The short version, once authenticated:
-
-```bash
-make docker-auth          # one-time Artifact Registry login
-make build-all push-all   # build + push the four service images
-make deploy               # terraform apply
-make help                 # list all build / run / deploy targets
-```
+Setup, checks, deploys and job runs are in [docs/commands.md](docs/commands.md).
+The design is in [docs/architecture.md](docs/architecture.md).
 
 ---
 
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) - repo layout, data flow, full schema, design decisions
+- [docs/commands.md](docs/commands.md) - setup, checks, deploys and job runs
+- [docs/data_flow.md](docs/data_flow.md) - Mermaid orchestration and medallion-lineage diagrams
 - [docs/gold_marts.md](docs/gold_marts.md) - mart catalog and the lifecycle model
 - [docs/observability.md](docs/observability.md) - logging and failure-alerting runbook
 - [docs/improvements.md](docs/improvements.md) - backlog and improvement opportunities

@@ -1,0 +1,72 @@
+# Commands
+
+Run everything from the repo root in PowerShell 7.
+Reference data loads (duties and worlds) are in [`reference/README.md`](../reference/README.md).
+
+## Setup and checks
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt -r services/scraper/requirements.txt -r services/loader/requirements.txt -r services/duty_extractor/requirements.txt
+.venv/Scripts/pre-commit install
+
+.venv/Scripts/ruff check .
+.venv/Scripts/ruff format --check .
+.venv/Scripts/python -m pytest
+```
+
+## Dataform
+
+Run these from `dataform/`.
+
+```powershell
+dataform compile              # free syntax and reference check
+dataform run                  # full silver + gold
+dataform run --tags gold      # gold marts only, against existing silver
+dataform run --full-refresh   # rebuild all history
+```
+
+Use the gold-only run after gold-only edits.
+It skips the expensive silver rebuild and the silver freshness assertion.
+
+## Run a Cloud Run job
+
+```powershell
+gcloud run jobs execute ff14-pf-scraper --region=us-central1
+gcloud run jobs execute ff14-pf-loader --region=us-central1
+gcloud run jobs execute ff14-pf-duty-extractor --region=us-central1
+gcloud run jobs execute ff14-pf-dataform-runner --region=us-central1
+```
+
+## Build and push an image
+
+Log Docker in once with `gcloud auth configure-docker us-central1-docker.pkg.dev`.
+
+| Image | Build folder |
+|---|---|
+| `scraper` | `services/scraper` |
+| `loader` | `services/loader` |
+| `duty-extractor` | `services/duty_extractor` |
+| `dataform-runner` | `dataform` |
+
+```powershell
+$repo = "us-central1-docker.pkg.dev/ff14-pf-data/ff14-pf-scraper"
+docker build -t "$repo/scraper:latest" services/scraper
+docker push "$repo/scraper:latest"
+```
+
+## Infrastructure
+
+Read the plan for any replace or destroy before applying.
+
+```powershell
+terraform -chdir=terraform plan
+terraform -chdir=terraform apply
+```
+
+## Dashboard
+
+```powershell
+pip install -r services/dashboard/requirements.txt
+streamlit run services/dashboard/streamlit_app.py
+```

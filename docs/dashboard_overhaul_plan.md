@@ -20,7 +20,7 @@ Your last commit was specifically about avoiding a full silver refresh. That con
 should drive prioritization here, so every proposal below is tagged:
 
 - 🟢 **Gold-only** - the column already exists in `fct_listing_lifecycle`, just unused by any
-  mart. New/changed gold table, `make dataform-run-gold`, done in minutes.
+  mart. New/changed gold table, `dataform run --tags gold`, done in minutes.
 - 🟡 **Silver schema change** - needs a new column added to `fct_listing_lifecycle.sqlx`
   (e.g. lifting more description tags). Because it's an incremental merge table, backfilling
   history for a new column means a full refresh - the exact cost you just avoided.

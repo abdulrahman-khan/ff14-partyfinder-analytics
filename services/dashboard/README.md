@@ -25,8 +25,8 @@ Uses Application Default Credentials when no Streamlit secret is present:
 
 ```bash
 gcloud auth application-default login
-pip install -r requirements.txt
-make run-dashboard          # from repo root, or:
+# from the repo root:
+pip install -r services/dashboard/requirements.txt
 streamlit run services/dashboard/streamlit_app.py
 ```
 

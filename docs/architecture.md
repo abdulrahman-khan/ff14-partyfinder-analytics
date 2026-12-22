@@ -2,7 +2,8 @@
 
 End-to-end GCP data pipeline that scrapes FFXIV Party Finder listings from
 [xivpf.com](https://xivpf.com) every 15 minutes, stores them in BigQuery via a medallion
-architecture (bronze → silver → gold), and runs hourly SQL transforms with Dataform.
+architecture (bronze → silver → gold), and runs SQL transforms with Dataform on demand (the
+loader triggers the pipeline; nothing else is scheduled).
 Infrastructure is fully managed with Terraform.
 
 - **GCP project:** `ff14-pf-data`
@@ -20,17 +21,18 @@ and logging setup see [`observability.md`](observability.md); for the open backl
 
 ```
 ff14-pf/
-├── Makefile               # build / push / deploy / run commands
-├── services/              # Python Cloud Run jobs (ingestion)
-│   ├── scraper/           #   xivpf.com HTML → JSON in GCS
-│   ├── loader/            #   GCS JSON → bronze.raw_listings
-│   └── duty_extractor/    #   distinct duties → bronze.duties
+├── services/              # Python services
+│   ├── scraper/           #   xivpf.com HTML → JSON in GCS (Cloud Run job)
+│   ├── loader/            #   GCS JSON → bronze.raw_listings (Cloud Run job)
+│   ├── duty_extractor/    #   distinct duties → bronze.raw_duties (Cloud Run job)
+│   └── dashboard/         #   Streamlit dashboard (Community Cloud; not a Cloud Run job)
 ├── dataform/              # SQL transforms (bronze/silver/gold + includes)
 │   └── definitions/{bronze,silver,gold}/
 ├── terraform/             # all infrastructure, one file per concern
-├── reference/             # static reference data + its loaders (worlds.csv, load_dim_worlds.sql)
-├── tools/                 # one-off / local utilities (backfill.py, xivpf.db)
-└── docs/                  # architecture, gold marts, observability, improvements
+├── reference/             # static reference data + its loaders (worlds.csv, duties.csv)
+├── tools/                 # one-off / local utilities (backfill.py, scraper_errors.py)
+├── .github/workflows/     # CI: ruff, gitleaks, pytest, dashboard compile check
+└── docs/                  # architecture, data_flow, gold_marts, observability, improvements
 ```
 
 ---
@@ -41,7 +43,7 @@ ff14-pf/
 xivpf.com
   ↓ Cloud Scheduler (every 15 min) — the only scheduled trigger
 Cloud Run: scraper → GCS: gs://ff14-pf-data-raw/raw/YYYY/MM/DD/HHMMSS.json
-  ↓ Cloud Run: loader (run on demand, e.g. `make run-loader`) → bronze.raw_listings
+  ↓ Cloud Run: loader (run on demand, see `commands.md`) → bronze.raw_listings
   ↓ on success the loader triggers Cloud Workflows (blocking, ordered):
   ├─ Cloud Run: duty-extractor → bronze.raw_duties
   └─ Cloud Run: dataform-runner (`dataform run`) → silver.* → gold.*
@@ -90,7 +92,7 @@ executes as its own Cloud Run job (`dataform-runner`), not via the GCP Dataform 
   auto-appear); classification from the curated master `reference/duties.csv` →
   `bronze.raw_duties_reference`, which spells out `content_category` **and every flag** explicitly.
   `dim_duties` passes them through, with a name-suffix fallback only for a scraped duty not yet in
-  the CSV (`is_curated` = 0). Consistency is asserted. Re-classify = edit CSV + `make load-duties`.
+  the CSV (`is_curated` = 0). Consistency is asserted. Re-classify = edit CSV + run the duties load in [`reference/README.md`](../reference/README.md).
 - `dim_date` — calendar dimension with FFXIV reset-week (Tuesday 08:00 UTC) attributes.
 - `dim_worlds` — **stub declaration only**; the real table is built manually via
   `reference/load_dim_worlds.sql` (see [`reference/README.md`](../reference/README.md)).
@@ -102,19 +104,30 @@ executes as its own Cloud Run job (`dataform-runner`), not via the GCP Dataform 
 ### Gold (`dataform/definitions/gold/`) — pre-aggregated, chart-ready marts
 **Datacenter is the primary scope** (a PF listing is exclusive to its DC); region is a rollup
 dimension, never hardcoded. All marts source from `fct_listing_lifecycle`. The layer is lean —
-six marts across a *pattern* family (recent rolling window, intraday), a *trend* family
-(date-filterable, `reset_week` grain), and one denominator — see [`gold_marts.md`](gold_marts.md).
+eleven marts across a *pattern* family (recent rolling window, intraday), a *trend* family
+(date-filterable, `reset_week` grain), and one denominator — see [`gold_marts.md`](gold_marts.md)
+for grains and metrics.
 
 *Pattern family (recent `PATTERN_WINDOW_WEEKS`-week window, anchored on the data frontier):*
 - `mart_time_to_fill` — **hero pattern**; median/p90 time-to-fill + fill rate by duty × region × DC
   × weekday × hour.
 - `mart_role_demand` — open-slot shares + bottleneck role by content × region × DC × hour.
 - `mart_activity_heatmap` — posting activity by region × DC × weekday × hour.
+- `mart_market_saturation` — concurrent-listing competition (avg/max/p75 + zero-competition share)
+  by duty × region × DC × weekday × hour.
 
 *Trend family (date-filterable, `reset_week` grain, DC-primary):*
 - `mart_duty_trends` — **hero trend**; listings + `wow_pct_change` + `rank_in_dc_week` + fill rate +
   time-to-fill by duty × region × DC × reset_week.
 - `mart_role_trends` — open-slot shares + bottleneck role by content × region × DC × reset_week.
+- `mart_ilvl_gating` — gear-gate trend (avg/min/p50/p90 min ilvl) vs fill rate + time-to-fill by
+  duty × region × DC × reset_week.
+- `mart_listing_intent` — practice / reclear-farm / blind-prog split of high-end listings, each
+  with its own fill rate + time-to-fill.
+- `mart_travel_demand` — local / traveller / voyager shares: how much of a DC's PF traffic is
+  imported by cross-DC / cross-region posters.
+- `mart_listing_tags` — description-tag prevalence (loot rules, one-per-job, duty-completion
+  variants) by content × duty × region × DC × reset_week.
 
 *Denominator:*
 - `mart_fill_funnel` — outcome shares (`filled` / `expired_partial` / `flash` / `live`) by content ×
@@ -122,7 +135,9 @@ six marts across a *pattern* family (recent rolling window, intraday), a *trend*
   delisting — see the fill-inference design decision below).
 
 Retired to keep the layer lean: `mart_content_trends` and `mart_weekly_datacenter` (derivable from
-`mart_duty_trends`), `mart_supply_demand_gap`, `mart_prog_vs_clear`, and `mart_traveller_flow`.
+`mart_duty_trends`), `mart_supply_demand_gap`, `mart_prog_vs_clear`, and `mart_traveller_flow` -
+the last two were revived in narrower form (2026-08) as `mart_listing_intent` and
+`mart_travel_demand`.
 
 Full mart catalog, grains, and the lifecycle model are in [`gold_marts.md`](gold_marts.md).
 Shared logic (`resetWeekBounds` / `resetWeekStart` macros, `SESSION_GAP_MIN`,
@@ -155,8 +170,8 @@ convention: the `analyst_group` variable grants `dataViewer` on **silver + gold 
 still contain names a user typed — out of scope here (tracked in `improvements.md`).
 
 **Traveller/voyager flags** (`is_traveller`, `is_voyager`) derive from datacenter/region
-mismatches between `creator_world_key` and `pf_world_key` — intentional features for future
-ML analysis.
+mismatches between `creator_world_key` and `pf_world_key` — built for future ML analysis, and
+since 2026-08 they feed `mart_travel_demand` (the narrow revival of `mart_traveller_flow`).
 
 **`listing_id`** is a SHA1 hash of `(creator, duty, description)` generated in the scraper,
 enabling deduplication across scrape windows.

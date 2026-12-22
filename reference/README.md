@@ -19,7 +19,11 @@ duty is a CSV edit, no code change. Loaded into a native table, not managed by D
 Run this whenever `duties.csv` changes:
 
 ```bash
-make load-duties
+# 1. Upload the CSV into bronze.raw_duties_reference (no raw-bucket write)
+bq load --replace --source_format=CSV --skip_leading_rows=1 --schema="duty:STRING,content_category:STRING,is_savage:INTEGER,is_ultimate:INTEGER,is_unreal:INTEGER,is_extreme:INTEGER,is_high_end:INTEGER,is_alliance_raid:INTEGER,is_chaotic_alliance:INTEGER" ff14-pf-data:bronze.raw_duties_reference reference/duties.csv
+
+# 2. Rebuild dim_duties and everything downstream
+cd dataform && dataform run --full-refresh --actions dim_duties --include-dependents
 ```
 
 ## `load_dim_worlds.sql`
