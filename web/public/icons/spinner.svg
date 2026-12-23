@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Loading">
+  <style>
+    @keyframes pf-spin { to { transform: rotate(360deg); } }
+    .pf-arc { transform-origin: 12px 12px; animation: pf-spin 0.9s linear infinite; }
+    @media (prefers-reduced-motion: reduce) { .pf-arc { animation: none; } }
+  </style>
+  <circle cx="12" cy="12" r="9" fill="none" stroke="#2a3644" stroke-width="2" opacity=".55"/>
+  <g class="pf-arc">
+    <circle cx="12" cy="12" r="9" fill="none" stroke="#d4a843" stroke-width="2" stroke-linecap="round" stroke-dasharray="14 42.6"/>
+  </g>
+  <path d="M12 8.2l2.5 3.1L12 16l-2.5-4.7z" fill="#3987e5"/>
+  <path d="M12 8.2l2.5 3.1h-5z" fill="#6db1f0"/>
+</svg>
