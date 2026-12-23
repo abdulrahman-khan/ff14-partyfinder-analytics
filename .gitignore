@@ -55,3 +55,12 @@ Thumbs.db
 
 # Backfill Database
 tools/xivpf.db
+
+
+# Local DuckDB warehouse and dbt output (raw data holds real character names)
+warehouse/data/
+*.duckdb
+*.duckdb.wal
+warehouse/dbt/target/
+warehouse/dbt/logs/
+warehouse/dbt/dbt_packages/

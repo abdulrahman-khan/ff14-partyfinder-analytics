@@ -26,6 +26,7 @@ jobs:
           pip install -r services/duty_extractor/requirements.txt
           pip install -r services/loader/requirements.txt
           pip install -r services/scraper/requirements.txt
+          pip install -r warehouse/requirements.txt
 
       - name: Ruff lint
         run: ruff check .
