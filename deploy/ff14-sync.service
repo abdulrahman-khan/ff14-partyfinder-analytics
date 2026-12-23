@@ -1,0 +1,12 @@
+[Unit]
+Description=Load new Party Finder scrapes, rebuild the models, publish to the site
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/1_Programming/ff14-pf/deploy/nightly.sh
+Environment=GOOGLE_APPLICATION_CREDENTIALS=%h/.config/ff14-pf/gcs-reader.json
+Environment=FF14_MEMORY=4GB
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=6G
+TimeoutStartSec=2h

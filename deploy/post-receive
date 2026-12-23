@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs in the bare repo on mona-omarchy after main is pushed.
+set -euo pipefail
+APP="$HOME/1_Programming/ff14-pf"
+
+while read -r _old _new ref; do
+  [ "$ref" = "refs/heads/main" ] || continue
+  git --work-tree="$APP" checkout -f main
+  unset GIT_DIR
+  bash "$APP/deploy/setup.sh"
+done

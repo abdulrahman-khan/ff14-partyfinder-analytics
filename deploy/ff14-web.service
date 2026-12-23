@@ -1,0 +1,14 @@
+[Unit]
+Description=ff14.monamoe.dev site (React Router)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/1_Programming/ff14-pf/web
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=3400
+ExecStart=%h/1_Programming/ff14-pf/web/node_modules/.bin/react-router-serve ./build/server/index.js
+Restart=on-failure
+RestartSec=5
+MemoryMax=2G
+
+[Install]
+WantedBy=default.target
