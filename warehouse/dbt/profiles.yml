@@ -1,0 +1,12 @@
+# Run dbt from this folder; the default path is relative to it.
+ff14_pf:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('FF14_WAREHOUSE', '../data/ff14_pf.duckdb') }}"
+      schema: main
+      threads: 4
+      settings:
+        memory_limit: 8GB
+        preserve_insertion_order: false

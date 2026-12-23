@@ -1,0 +1,231 @@
+version: 2
+
+models:
+  - name: mart_time_to_fill
+    description: >-
+      When to post. Fill rate and time to fill by when a listing was posted, over the last 8 weeks.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, duty, post_weekday, post_hour]
+      - row_condition:
+          name: mart_time_to_fill_check_1
+          arguments:
+            condition: "fill_rate_pct IS NULL OR fill_rate_pct BETWEEN 0 AND 100"
+      - row_condition:
+          name: mart_time_to_fill_check_2
+          arguments:
+            condition: "sessions_filled = ttf_lt_15 + ttf_15_30 + ttf_30_60 + ttf_60_120 + ttf_gt_120"
+    columns:
+      - name: pf_datacenter
+        data_tests: [not_null]
+      - name: duty
+        data_tests: [not_null]
+
+  - name: mart_role_demand
+    description: >-
+      Which role is short, by duty and hour, over the last 8 weeks. Shares are of open slots.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, duty, post_hour]
+      - row_condition:
+          name: mart_role_demand_check_1
+          arguments:
+            condition: "open_tank_share_pct IS NULL OR abs(open_tank_share_pct + open_healer_share_pct + open_dps_share_pct - 100) < 0.2"
+    columns:
+      - name: duty
+        data_tests: [not_null]
+
+  - name: mart_activity_heatmap
+    description: >-
+      How many listings are posted per weekday and hour, over the last 8 weeks.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, post_weekday, post_hour]
+      - row_condition:
+          name: mart_activity_heatmap_check_1
+          arguments:
+            condition: "fill_rate_pct IS NULL OR fill_rate_pct BETWEEN 0 AND 100"
+    columns:
+      - name: pf_datacenter
+        data_tests: [not_null]
+
+  - name: mart_market_saturation
+    description: >-
+      How many parties are open per duty, weekday and hour, over the last 8 weeks. Many means choice
+      for people joining and competition for people posting. Listings not updated for 30 minutes are
+      left out. A bucket with no row had none open.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, duty, weekday, hour]
+      - row_condition:
+          name: mart_market_saturation_check_1
+          arguments:
+            condition: "max_open_parties >= avg_open_parties"
+      - row_condition:
+          name: mart_market_saturation_check_2
+          arguments:
+            condition: "none_open_pct BETWEEN 0 AND 100"
+    columns:
+      - name: duty
+        data_tests: [not_null]
+
+  - name: mart_duty_trends
+    description: >-
+      Weekly popularity, fill rate and speed per duty and data center, with a check for unusual
+      volume.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, duty, reset_week]
+      - row_condition:
+          name: mart_duty_trends_check_1
+          arguments:
+            condition: "fill_rate_pct IS NULL OR fill_rate_pct BETWEEN 0 AND 100"
+      - row_condition:
+          name: mart_duty_trends_check_2
+          arguments:
+            condition: "listings > 0"
+    columns:
+      - name: duty
+        data_tests: [not_null]
+      - name: reset_week
+        data_tests: [not_null]
+
+  - name: mart_role_trends
+    description: >-
+      Which role is short, per duty and week.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, duty, reset_week]
+    columns:
+      - name: duty
+        data_tests: [not_null]
+
+  - name: mart_fill_funnel
+    description: >-
+      What happens to listings, by content type. Flash means seen in one scrape only, so its outcome
+      is unknown. Multiparty content cannot be tracked.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, content_category, is_high_end]
+      - row_condition:
+          name: mart_fill_funnel_check_1
+          arguments:
+            condition: "filled + expired_partial + flash + live + multiparty = sessions"
+    columns:
+      - name: content_category
+        data_tests: [not_null]
+
+  - name: mart_ilvl_gating
+    description: >-
+      Minimum item level asked for, per duty and week.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, duty, reset_week]
+      - row_condition:
+          name: mart_ilvl_gating_check_1
+          arguments:
+            condition: "fill_rate_pct IS NULL OR fill_rate_pct BETWEEN 0 AND 100"
+    columns:
+      - name: duty
+        data_tests: [not_null]
+
+  - name: mart_listing_intent
+    description: >-
+      High-end listings split into practice, reclear or farm, and neither tag.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, duty, reset_week, intent]
+      - row_condition:
+          name: mart_listing_intent_check_1
+          arguments:
+            condition: "fill_rate_pct IS NULL OR fill_rate_pct BETWEEN 0 AND 100"
+    columns:
+      - name: intent
+        data_tests: [not_null]
+
+  - name: mart_listing_tags
+    description: >-
+      How often each description tag is used, per duty and week.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, duty, reset_week]
+    columns:
+      - name: duty
+        data_tests: [not_null]
+
+  - name: mart_travel_demand
+    description: >-
+      Share of listings posted by players away from their home data center or region.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [pf_region, pf_datacenter, reset_week]
+      - row_condition:
+          name: mart_travel_demand_check_1
+          arguments:
+            condition: "local + traveller + voyager + unknown_home = sessions"
+    columns:
+      - name: pf_datacenter
+        data_tests: [not_null]
+
+  - name: mart_scrape_health
+    description: >-
+      Daily scraper stats, safe to publish. Covers the bucket only, not the older SQLite history. A
+      failed scrape can log several attempts.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [day]
+      - row_condition:
+          name: mart_scrape_health_check_1
+          arguments:
+            condition: "scrapes_expected BETWEEN 1 AND 96"
+    columns:
+      - name: day
+        data_tests: [not_null]
+
+  - name: parties
+    description: >-
+      One row per party, for the website. Holds no player data and no listing id.
+      is_region_wide marks parties posted after Party Finder opened to the whole region.
+    data_tests:
+      - row_condition:
+          name: parties_check_1
+          arguments:
+            condition: "filled_slots IS NULL OR filled_slots <= slots_total"
+      - row_condition:
+          name: parties_check_2
+          arguments:
+            condition: "region <> 'OCE' OR is_region_wide IS NULL"
+    columns:
+      - name: region
+        data_tests: [not_null]
+      - name: duty
+        data_tests: [not_null]
+
+  - name: open_parties
+    description: Average parties open in each scraped hour, by data center and duty.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [region, datacenter, duty, hour]
+
+  - name: scraped_hours
+    description: Hours with at least one scrape. An hour missing here was not scraped.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [hour]
+
+  - name: pipeline_totals
+    description: One row of row counts for each stage of the pipeline.

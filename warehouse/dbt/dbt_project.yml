@@ -1,0 +1,36 @@
+name: ff14_pf
+version: "1.0.0"
+config-version: 2
+profile: ff14_pf
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+seed-paths: ["../../reference"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  session_gap_min: 30  # scrapes run every 15 minutes, so this is two missed scrapes
+  pattern_window_weeks: 8
+  stale_after_min: 30  # a listing not updated for longer is probably closed
+
+models:
+  ff14_pf:
+    gold:
+      +schema: gold
+      +materialized: table
+    silver:
+      +schema: silver
+      +materialized: table
+
+seeds:
+  ff14_pf:
+    +schema: bronze
+    worlds:
+      +alias: raw_worlds
+    duties:
+      +alias: raw_duties_reference
+    jobs:
+      +alias: raw_jobs

@@ -1,0 +1,22 @@
+job,job_name,role
+PLD,Paladin,tank
+WAR,Warrior,tank
+DRK,Dark Knight,tank
+GNB,Gunbreaker,tank
+WHM,White Mage,healer
+SCH,Scholar,healer
+AST,Astrologian,healer
+SGE,Sage,healer
+MNK,Monk,melee
+DRG,Dragoon,melee
+NIN,Ninja,melee
+SAM,Samurai,melee
+RPR,Reaper,melee
+VPR,Viper,melee
+BRD,Bard,ranged
+MCH,Machinist,ranged
+DNC,Dancer,ranged
+BLM,Black Mage,caster
+SMN,Summoner,caster
+RDM,Red Mage,caster
+PCT,Pictomancer,caster

@@ -1,0 +1,85 @@
+version: 2
+
+models:
+  - name: dim_worlds
+    description: World to datacenter and region lookup, from reference/worlds.csv.
+    columns:
+      - name: world_key
+        description: MD5 of the world name; joins to pf_world_key and creator_world_key.
+        data_tests: [not_null, unique]
+      - name: datacenter
+        data_tests: [not_null]
+      - name: region
+        data_tests: [not_null]
+
+  - name: dim_duties
+    description: >-
+      One row per duty ever scraped. Classification comes from reference/duties.csv, or the duty
+      name if it is not listed there (is_curated = 0). Alliance raid listings are often social, so
+      do not read them as raid demand.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [duty_key]
+      - row_condition:
+          name: dim_duties_check_1
+          arguments:
+            condition: "content_category IN ('savage','ultimate','extreme','unreal','alliance','chaotic','other')"
+      - row_condition:
+          name: dim_duties_check_2
+          arguments:
+            condition: "is_high_end = greatest(is_savage, is_ultimate, is_extreme, is_unreal)"
+      - row_condition:
+          name: dim_duties_check_3
+          arguments:
+            condition: "is_chaotic_alliance = 0 OR is_alliance_raid = 1"
+    columns:
+      - name: duty_key
+        data_tests: [not_null]
+      - name: content_category
+        data_tests: [not_null]
+
+  - name: fct_listings
+    description: >-
+      One row per listing per scrape. When the site repeats a listing within a scrape, the most
+      recently updated copy is kept.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [listing_id, scraped_at]
+    columns:
+      - name: duty_key
+        data_tests: [not_null]
+      - name: scraped_at
+        data_tests: [not_null]
+
+  - name: fct_listing_lifecycle
+    description: >-
+      One row per listing session, rebuilt in full each run. A gap over 30 minutes starts a new session.
+      Filled is inferred, never seen: the listing was one short of full, then disappeared.
+      Time to fill runs from first sight to the last real update, because closed parties stay listed
+      until their one-hour timer ends. Times are within about 15 minutes.
+    data_tests:
+      - unique_grain:
+          arguments:
+            columns: [listing_id, session_start]
+      - row_condition:
+          name: fct_listing_lifecycle_check_1
+          arguments:
+            condition: "minutes_recruiting BETWEEN 0 AND observed_lifetime_min"
+      - row_condition:
+          name: fct_listing_lifecycle_check_2
+          arguments:
+            condition: "max_slots_filled IS NULL OR slots_total IS NULL OR max_slots_filled <= slots_total"
+    columns:
+      - name: lifecycle_key
+        data_tests: [not_null]
+      - name: reset_week
+        data_tests: [not_null]
+      - name: outcome
+        data_tests: [not_null]
+
+  - name: qa_unmatched_worlds
+    description: >-
+      Worlds missing from reference/worlds.csv. Their listings are left out of every gold mart.
+      Should be empty.

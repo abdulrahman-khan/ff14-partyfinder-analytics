@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Loaded by warehouse/sync/sync.py. All timestamps are naive UTC.
+    tables:
+      - name: raw_listings
+        description: One row per listing per scrape. Holds real character names, so it never leaves bronze.
+        columns:
+          - name: scraped_at
+            data_tests: [not_null]
+          - name: source_file
+            data_tests: [not_null]
+      - name: file_loads
+        description: One row per source file, with its size and row count.
+        columns:
+          - name: file_name
+            data_tests: [unique]
+          - name: status
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [completed, failed]
+      - name: dead_letters
+        description: Scrapes that failed. The error text is not for public display.
