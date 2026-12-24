@@ -23,9 +23,8 @@ jobs:
 
       - name: Install service dependencies
         run: |
-          pip install -r services/duty_extractor/requirements.txt
-          pip install -r services/loader/requirements.txt
           pip install -r services/scraper/requirements.txt
+          pip install -r warehouse/requirements.txt
 
       - name: Ruff lint
         run: ruff check .
@@ -41,17 +40,21 @@ jobs:
       - name: Pytest
         run: pytest
 
-  dashboard-smoke:
+  web:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.11"
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
-      - name: Install dashboard dependencies
-        run: pip install -r services/dashboard/requirements.txt
-
-      - name: Compile check
-        run: python -m py_compile services/dashboard/streamlit_app.py services/dashboard/data.py services/dashboard/theme.py services/dashboard/pages/*.py
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm test
+      - run: npm run build

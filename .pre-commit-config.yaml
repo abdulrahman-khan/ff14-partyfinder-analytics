@@ -1,4 +1,4 @@
-exclude: '^(reference/.*\.csv|dataform/\.df-credentials\.json)$'
+exclude: '^reference/.*\.csv$'
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -8,7 +8,6 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-json
-        exclude: '^\.devcontainer/devcontainer\.json$'
       - id: check-added-large-files
         args: ["--maxkb=1024"]
       - id: check-merge-conflict

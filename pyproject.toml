@@ -7,4 +7,4 @@ exclude = ["tools/xivpf.db"]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
-testpaths = ["services"]
+testpaths = ["services", "warehouse"]

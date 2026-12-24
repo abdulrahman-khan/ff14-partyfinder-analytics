@@ -1,0 +1,48 @@
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --color-page: #0b0f14;
+  --color-card: #141a23;
+  --color-raised: #202937;
+  --color-line: #2a3644;
+  --color-ink: #e8edf4;
+  --color-soft: #9aa6b8;
+  --color-gold: #d4a843;
+  --color-good: #3fbf6b;
+  --color-bad: #f0787a;
+  --color-c1: #338ced;
+  --color-c2: #e76624;
+  --color-c3: #00a888;
+  --color-c4: #d28e05;
+  --color-tank: #3987e5;
+  --color-healer: #199e70;
+  --color-dps: #e66767;
+}
+
+:root {
+  color-scheme: dark;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+select,
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.recharts-surface:focus-visible {
+  outline-offset: -2px;
+}
