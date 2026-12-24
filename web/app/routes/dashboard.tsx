@@ -22,7 +22,7 @@ const ROLE_COLOR = (role: string) =>
   role === "tank" ? "var(--color-tank)" : role === "healer" ? "var(--color-healer)" : "var(--color-dps)";
 
 const windowLabel = (start: number) =>
-  `${WEEKDAYS[Math.floor(start / 24)].slice(0, 3)} ${hourLabel(start % 24)} to ${hourLabel((start % 24) + 3)}`;
+  `${WEEKDAYS[Math.floor(start / 24)]}, ${hourLabel(start % 24)} to ${hourLabel((start % 24) + 3)}`;
 
 function Kpi({ title, value, change, spark }: { title: string; value: string; change?: React.ReactNode; spark: (number | null)[] }) {
   return (
@@ -57,6 +57,22 @@ function Kpis({ data }: { data: Dashboard }) {
   );
 }
 
+function TimesCard({ title, note, times, empty }: { title: string; note: string; times: { start: number; value: string }[]; empty: string }) {
+  return (
+    <Card title={title} note={times.length > 0 && note}>
+      {times.length === 0 && <p className="text-sm">{empty}</p>}
+      <ul className="space-y-2">
+        {times.map((time) => (
+          <li key={time.start} className="flex items-baseline justify-between gap-3">
+            <span>{windowLabel(time.start)}</span>
+            <span className="font-medium whitespace-nowrap">{time.value}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 type HeatView = "filled" | "minutes" | "posted" | "open";
 
 function BestTimes({ data, className }: { data: Dashboard; className: string }) {
@@ -66,6 +82,7 @@ function BestTimes({ data, className }: { data: Dashboard; className: string }) 
   const weeks = Math.max(data.weeksInPeriod, 1);
   const post = bestTimesToPost(rows);
   const join = bestTimesToJoin(rows);
+  const averageOpen = rows.reduce((n, r) => n + r.open, 0) / Math.max(rows.length, 1);
   const views: Record<HeatView, { label: string; title: string; cells: HeatCell[]; reverse?: boolean }> = {
     filled: {
       label: "Filled", title: "Share of parties that fill, by when they were posted",
@@ -94,35 +111,17 @@ function BestTimes({ data, className }: { data: Dashboard; className: string }) 
         className={className}
         aside={<Tabs label="Measure" value={view} options={Object.entries(views).map(([value, v]) => ({ value: value as HeatView, label: v.label }))} onChange={setView} />}
       >
-        <WeekHeatmap label={title} cells={cells} reverse={reverse} caption={`Hours are in ${zoneName(timeZone)}. White boxes mark the best times to ${joining ? "join" : "post"}.`}
+        <WeekHeatmap label={title} cells={cells} reverse={reverse} caption={`Hours are in ${zoneName(timeZone)}. White boxes mark the ${joining ? "most active" : "best fill"} times.`}
           highlight={(joining ? join : post).map((w) => w.start)} />
       </Card>
-      <div className="grid gap-3 lg:col-span-4 lg:grid-rows-[auto_1fr]">
-      <Card title="Best times">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-1">
-          <div>
-            <h3 className="mb-2 text-sm text-soft">To post a party</h3>
-            {post.length === 0 && <p className="text-sm">Too few parties to tell. Try a longer period.</p>}
-            {post.map((w, i) => (
-              <p key={w.start} className="flex items-baseline justify-between gap-3 py-1">
-                <span className={i === 0 ? "text-xl font-semibold" : ""}>{windowLabel(w.start)}</span>
-                <span className="text-sm whitespace-nowrap text-soft">{`${percent((100 * w.filled) / w.resolved)} filled`}</span>
-              </p>
-            ))}
-          </div>
-          <div>
-            <h3 className="mb-2 text-sm text-soft">To find a party to join</h3>
-            {join.length === 0 && <p className="text-sm">Rarely open at any hour. Post your own.</p>}
-            {join.map((w, i) => (
-              <p key={w.start} className="flex items-baseline justify-between gap-3 py-1">
-                <span className={i === 0 ? "text-xl font-semibold" : ""}>{windowLabel(w.start)}</span>
-                <span className="text-sm whitespace-nowrap text-soft">{`${number(w.score)} open`}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-      </Card>
-      <Outcomes data={data} />
+      <div className="grid gap-3 lg:col-span-4 lg:grid-rows-[auto_auto_1fr]">
+        <TimesCard title="Best fill times" empty="Too few parties to tell. Try a longer period."
+          note={`When parties fill most often. The average is ${percent(data.kpis.fill_rate)}.`}
+          times={post.map((w) => ({ start: w.start, value: `${percent((100 * w.filled) / w.resolved)} filled` }))} />
+        <TimesCard title="Most active times" empty="Rarely any parties open at any hour."
+          note={`When the most parties are open. The average is ${averageOpen < 10 ? averageOpen.toFixed(1) : number(averageOpen)}.`}
+          times={join.map((w) => ({ start: w.start, value: `${w.score < 10 ? w.score.toFixed(1) : number(w.score)} open` }))} />
+        <Outcomes data={data} />
       </div>
     </>
   );
@@ -158,12 +157,12 @@ function Outcomes({ data }: { data: Dashboard }) {
   const rows = [
     { key: "filled", name: "Filled", color: "var(--color-gold)" },
     { key: "expired_partial", name: "Closed before filling", color: "#8391a7" },
-    { key: "flash", name: "Seen only once", color: "#5a677b" },
-    { key: "multiparty", name: "Over 8 players, unknown", color: "#414c5d" },
+    { key: "flash", name: "Unknown", color: "#5a677b" },
+    { key: "multiparty", name: "Over 8 players, not tracked", color: "#414c5d" },
     { key: "live", name: "Still open", color: "#2c3543" },
   ].filter((row) => (data.outcomes[row.key] ?? 0) / total >= 0.005);
   return (
-    <Card title="What happens to a party" note={<>Filled is <Link to="/about#filled" className="underline underline-offset-4 hover:text-ink">an estimate</Link>.{data.kpis.fill_rate !== null && ` The ${percent(data.kpis.fill_rate)} at the top leaves out parties seen only once.`}</>}>
+    <Card title="Party outcomes" note={<>Filled is <Link to="/about#filled" className="underline underline-offset-4 hover:text-ink">an estimate</Link>. Unknown parties were gone by the next scrape, so the fill rate at the top leaves them out.</>}>
       <div className="mb-3 flex h-6 gap-[2px]">
         {rows.map((row) => (
           <div key={row.key} title={row.name} className="rounded-xs" style={{ width: `${(100 * data.outcomes[row.key]) / total}%`, background: row.color }} />
