@@ -1,9 +1,8 @@
 # Party Finder Stats — web design theme
 
 Theme spec for `web/` (React Router 8 + Tailwind v4). The look is "Eorzean Night": the dark analytics
-palette from `services/dashboard/STYLING.md` (Streamlit era), re-tuned as Tailwind v4 `@theme` tokens.
+palette from the old Streamlit dashboard, re-tuned as Tailwind v4 `@theme` tokens.
 **`web/app/app.css` is canonical** — this doc explains it and defines the art and icon language around it.
-The separate Streamlit dashboard keeps its own `STYLING.md`; the two coexist and share the lineage.
 
 ## Palette
 
@@ -25,7 +24,7 @@ Source of truth: the `@theme` block in `web/app/app.css`.
 
 Lineage and retuning, so old assets don't confuse:
 
-- Unchanged from STYLING.md: `page`, `line`, `ink`, `gold`.
+- Unchanged from the Streamlit palette: `page`, `line`, `ink`, `gold`.
 - `card` + `raised` split the old single "panel" (`#151B24`/`#1C2533`) into two elevations.
 - `soft` (`#9aa6b8`) replaces the old muted `#8B95A8` for AA contrast on `card`.
 - `good`/`bad` are desaturated from `#4ADE80`/`#F87171` so deltas sit beside `c1`–`c4` without shouting.

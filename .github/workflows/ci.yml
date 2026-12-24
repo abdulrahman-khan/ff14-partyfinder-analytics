@@ -23,8 +23,6 @@ jobs:
 
       - name: Install service dependencies
         run: |
-          pip install -r services/duty_extractor/requirements.txt
-          pip install -r services/loader/requirements.txt
           pip install -r services/scraper/requirements.txt
           pip install -r warehouse/requirements.txt
 
@@ -60,18 +58,3 @@ jobs:
       - run: npm run type-check
       - run: npm test
       - run: npm run build
-
-  dashboard-smoke:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install dashboard dependencies
-        run: pip install -r services/dashboard/requirements.txt
-
-      - name: Compile check
-        run: python -m py_compile services/dashboard/streamlit_app.py services/dashboard/data.py services/dashboard/theme.py services/dashboard/pages/*.py
