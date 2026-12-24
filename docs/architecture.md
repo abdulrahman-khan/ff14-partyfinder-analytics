@@ -44,6 +44,7 @@ Bronze is the only layer with character names.
 - `fct_listings`: one row per listing per scrape, with repeats removed, tags read and slots counted.
 - `fct_listing_lifecycle`: one row per party, with when it appeared, how long it recruited and how it ended.
 - `dim_duties`, `dim_worlds`: lookups built from `reference/`.
+- `duplicate_scrapes`: scrapes taken within five minutes of another one, which the other models skip. It is a query step, not a stored table.
 - `qa_unmatched_worlds`: world names missing from the lookup.
 
 **Gold** is what gets published. See [gold_marts.md](gold_marts.md).
@@ -77,6 +78,11 @@ A gap of more than 30 minutes between scrapes starts a new party.
 **The freshest copy of a repeat wins.**
 xivpf can show one post several times in a scrape after its owner reposts.
 `fct_listings` keeps the most recently updated one.
+
+**Overlapping scrapes count once.**
+Two scrapers ran at once from 2026-06-21 to 2026-07-05, and a few runs were repeated on other days.
+The raw files keep both copies, and silver skips the second.
+Otherwise a party seen once would look like it was seen twice, which changes its outcome.
 
 **Party Finder went region-wide partway through.**
 Japan switched on 2026-10-13, and North America and Europe on 2026-11-10.

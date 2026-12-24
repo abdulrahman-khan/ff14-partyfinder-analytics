@@ -5,6 +5,7 @@ WITH raw AS (
     {{ relative_minutes('expires_in') }} AS expires_in_min
   FROM {{ source('bronze', 'raw_listings') }}
   WHERE listing_id IS NOT NULL AND duty IS NOT NULL
+    AND source_file NOT IN (SELECT file_name FROM {{ ref('duplicate_scrapes') }})
 ),
 
 -- the site can show one player's listing several times in a scrape; the freshest copy is the real one
