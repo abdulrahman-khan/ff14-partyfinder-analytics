@@ -12,8 +12,8 @@ Tests are in `warehouse/dbt/models/gold/schema.yml`.
 | `open_parties` | data center, duty and hour | how many parties are open to join |
 | `scraped_hours` | hour that was scraped | telling "no parties" from "no data" |
 | `job_names` | job | job names and roles |
-| `mart_scrape_health` | day | scraper success rate and rows a day |
-| `pipeline_totals` | one row in all | counts on the Pipeline page |
+| `mart_scrape_health` | day | rows scraped a day and scrapes completed |
+| `pipeline_totals` | one row in all | totals on the Pipeline page |
 
 The dashboard runs SQL over `parties` for each view, so any mix of filters works without a table for each one.
 
