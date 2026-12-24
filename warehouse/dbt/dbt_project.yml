@@ -13,6 +13,7 @@ flags:
 
 vars:
   session_gap_min: 30  # scrapes run every 15 minutes, so this is two missed scrapes
+  duplicate_scrape_min: 5  # a scrape this soon after another is a repeat
   pattern_window_weeks: 8
   stale_after_min: 30  # a listing not updated for longer is probably closed
 

@@ -55,6 +55,9 @@ ROWS = [
     snapshot("no_home", 0, 1, creator_server="Nowhere"),
     snapshot("raid", 0, 7, slots_total=24),
     snapshot("raid", 15, 7, slots_total=24),
+    # two scrapers ran at once: the second copy must not make this look seen twice
+    snapshot("double", 45, 7, source_file="raw/2026/12/22/074500.json"),
+    snapshot("double", 45.5, 7, source_file="raw/2026/12/22/074530.json"),
     snapshot("live", 180, 1),
     snapshot("live", 195, 1),
 ]
@@ -88,6 +91,8 @@ def warehouse(tmp_path_factory):
     )
     sync.record_load(con, "raw/2026/12/22/070000.json", "completed", START, 1000, 10)
     sync.record_load(con, "raw/2026/12/22/074500.json", "completed", ROWS[3]["scraped_at"], 1000, 1)
+    double = START + timedelta(minutes=45.5)
+    sync.record_load(con, "raw/2026/12/22/074530.json", "completed", double, 1000, 1)
     con.close()
     dbt_build(path)
     con = duckdb.connect(str(path), read_only=True)
@@ -125,6 +130,10 @@ def test_repeated_listing_keeps_the_freshest_copy(warehouse):
         "SELECT slots_filled, pf_datacenter FROM silver.fct_listings WHERE listing_id = 'twice'"
     ).fetchall()
     assert rows == [(6, "Aether")]
+
+
+def test_overlapping_scrapes_count_once(warehouse):
+    assert session(warehouse, "double", "n_snapshots", "outcome") == [(1, "flash")]
 
 
 def test_unknown_home_world_is_not_counted_as_travel(warehouse):

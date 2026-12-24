@@ -1,6 +1,7 @@
 WITH files AS (
   SELECT * FROM {{ source('bronze', 'file_loads') }}
   WHERE file_name LIKE 'raw/%' AND status = 'completed'
+    AND file_name NOT IN (SELECT file_name FROM {{ ref('duplicate_scrapes') }})
 ),
 
 span AS (SELECT min(scraped_at) AS first_scrape, max(scraped_at) AS last_scrape FROM files),
