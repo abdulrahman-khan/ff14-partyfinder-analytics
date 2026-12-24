@@ -127,6 +127,8 @@ function BestTimes({ data, className }: { data: Dashboard; className: string }) 
   );
 }
 
+const sharedLabel = (since: string) => `${weekLabel(since)}: data centers share one list`;
+
 type Trend = "parties" | "fill_rate" | "minutes" | "open";
 
 function Trends({ data }: { data: Dashboard }) {
@@ -147,7 +149,7 @@ function Trends({ data }: { data: Dashboard }) {
     <Card title="Week by week" note={`Shaded: the period you picked.${weeks[0].week < "2026-04-14" ? " The April drops are days the scraper was down." : ""}`} className="lg:col-span-8"
       aside={<Tabs label="Measure" value={view} options={Object.entries(views).map(([value, v]) => ({ value: value as Trend, label: v.label }))} onChange={setView} />}>
       <TrendChart rows={rows} series={series} format={format} stacked={stacked} max={max} from={data.start.slice(0, 10)}
-        marker={since ? { at: since, label: "Party Finder goes region-wide" } : undefined} />
+        marker={since ? { at: since, label: sharedLabel(since) } : undefined} />
     </Card>
   );
 }
@@ -244,23 +246,28 @@ function Centers({ data }: { data: Dashboard }) {
   const total = Math.max(centers.reduce((n, c) => n + c.parties, 0), 1);
   const share = (weeks: Record<string, unknown>[], dc: string) => weeks.reduce((n, week) => n + Number(week[dc]), 0) / weeks.length;
   const before = data.centerWeeks.filter((week) => since && String(week.week) < since);
-  const after = data.centerWeeks.filter((week) => since && String(week.week) >= since);
-  const moved = before.length > 0 && after.length > 0
-    ? centers.map((c) => ({ dc: c.dc, from: share(before, c.dc), to: share(after, c.dc) })).sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from))[0]
-    : null;
-  const title = moved && Math.abs(moved.to - moved.from) >= 5
-    ? `${moved.dc} went from ${percent(moved.from)} to ${percent(moved.to)} of parties once Party Finder went region-wide`
-    : "Where parties are posted";
+  const region = REGIONS.find((r) => r.value === filters.region)!.label;
+  const changed = since && weekLabel(since);
+  const columns = [
+    { label: "Data center" },
+    { label: "Parties", wide: true },
+    ...(before.length > 0 ? [{ label: `Before ${changed}` }] : []),
+    { label: "Share" },
+    { label: "Filled" },
+    { label: "Time to fill", wide: true },
+    { label: "Visitors" },
+  ];
   return (
-    <Card title={title} note="Share of the region's parties, by the data center they were posted from" className="lg:col-span-7">
-      <TrendChart rows={data.centerWeeks} stacked max={100} height="h-52" format={(v) => `${Math.round(v)}%`}
+    <Card title="Parties by data center" className="lg:col-span-7"
+      note={changed ? `Before ${changed}, players only saw parties on the data center they were on. Now they see every party in ${region}.` : "Share of the region's parties, by where they were posted"}>
+      <TrendChart rows={data.centerWeeks} height="h-56" format={(v) => `${Math.round(v)}%`}
         series={centers.map((c) => ({ key: c.dc, name: c.dc, color: color(c.dc) }))}
-        marker={since ? { at: since, label: "Region-wide" } : undefined} />
+        marker={since ? { at: since, label: sharedLabel(since) } : undefined} />
       <table className="mt-5 w-full text-sm">
         <thead className="text-soft">
           <tr>
-            {["Data center", "Parties", "Share", "Filled", "Time to fill", "Visitors"].map((label, i) => (
-              <th key={label} className={`pb-1 font-normal ${i === 0 ? "text-left" : "pl-3 text-right"} ${i === 1 || i === 4 ? "hidden sm:table-cell" : ""}`}>{label}</th>
+            {columns.map(({ label, wide }, i) => (
+              <th key={label} className={`pb-1 font-normal ${i === 0 ? "text-left" : "pl-3 text-right"} ${wide ? "hidden sm:table-cell" : ""}`}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -274,7 +281,8 @@ function Centers({ data }: { data: Dashboard }) {
                 </button>
               </th>
               <td className="hidden py-1.5 pl-3 text-right sm:table-cell">{number(c.parties)}</td>
-              <td className="py-1.5 pl-3 text-right">{percent((100 * c.parties) / total)}</td>
+              {before.length > 0 && <td className="py-1.5 pl-3 text-right text-soft">{percent(share(before, c.dc))}</td>}
+              <td className="py-1.5 pl-3 text-right font-medium">{percent((100 * c.parties) / total)}</td>
               <td className="py-1.5 pl-3 text-right">{percent(c.fill_rate)}</td>
               <td className="hidden py-1.5 pl-3 text-right sm:table-cell">{minutes(c.minutes)}</td>
               <td className="py-1.5 pl-3 text-right">{percent(c.visitors)}</td>
