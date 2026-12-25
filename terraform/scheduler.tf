@@ -17,7 +17,3 @@ resource "google_cloud_scheduler_job" "scraper_trigger" {
 
   depends_on = [google_cloud_run_v2_job.scraper]
 }
-
-# NOTE: loading is manual only (cost control). The GCS -> Bronze loader is run on
-# demand from the gcloud UI or `make run-loader`; it then triggers the Dataform
-# pipeline itself (see services/loader/gcs_to_bronze.py). No hourly loader schedule.
