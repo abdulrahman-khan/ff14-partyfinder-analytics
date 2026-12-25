@@ -10,12 +10,7 @@ Those listings drop out of every region and data center total.
 It was empty for the full history on 2026-12-22.
 If it fills up, add the world to the CSV, or add a list of alternate spellings if xivpf writes the name differently.
 
-## 2. No alert when the nightly sync fails
-
-The site stays up with older data, so nobody is told.
-An `OnFailure=` unit on `ff14-sync.service` that sends a message would fix it.
-
-## 3. Scraper schema-mismatch capture and replay
+## 2. Scraper schema-mismatch capture and replay
 
 Designed spec, not yet implemented: [`excludes/schema-mismatch-backlog-spec.md`](../excludes/schema-mismatch-backlog-spec.md).
 On a dead-letter write (zero listings, mid-parse exception, plus a new silent selector-drift

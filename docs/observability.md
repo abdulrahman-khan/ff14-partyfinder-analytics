@@ -31,5 +31,8 @@ ssh mona-omarchy "journalctl --user -u ff14-sync -n 60 --no-pager"     # what th
 ssh mona-omarchy "journalctl --user -u ff14-web -n 60 --no-pager"      # website errors
 ```
 
-There is no alert for these yet.
-If the sync fails, the site stays up with older data, and the end date beside the dashboard title stops moving.
+Google checks `https://ff14.monamoe.dev/health` every 15 minutes and emails the same address when it fails.
+The page returns 503 when the newest scrape on the site is more than 28 hours old, so a failed 04:30 update sends an email at about 09:00.
+The same alert covers the site, the tunnel or mona-omarchy being down.
+
+If the sync fails, the site stays up with older data.

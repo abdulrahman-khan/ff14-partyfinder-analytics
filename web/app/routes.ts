@@ -4,4 +4,5 @@ export default [
   index("routes/dashboard.tsx"),
   route("pipeline", "routes/pipeline.tsx"),
   route("about", "routes/about.tsx"),
+  route("health", "routes/health.ts"),
 ] satisfies RouteConfig;

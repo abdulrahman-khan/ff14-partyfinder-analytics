@@ -1,4 +1,4 @@
-# Failure alerts for the scraper, sent to one email address.
+# Failure alerts for the scraper and the website, sent to one email address.
 # The scraper exits 0 when it parses zero listings, so the log alerts (1 and 2) matter most.
 
 resource "google_project_service" "monitoring" {
@@ -90,4 +90,61 @@ resource "google_monitoring_alert_policy" "cloud_run_job_failed" {
 
   notification_channels = [google_monitoring_notification_channel.email.id]
   depends_on            = [google_project_service.monitoring]
+}
+
+# -- 4. Website down, or its data more than 28 hours old -----------------------
+# /health returns 503 when the nightly update on mona-omarchy has not delivered.
+resource "google_monitoring_uptime_check_config" "site" {
+  display_name = "FF14: website health"
+  timeout      = "10s"
+  period       = "900s"
+
+  http_check {
+    path         = "/health"
+    port         = 443
+    use_ssl      = true
+    validate_ssl = true
+  }
+
+  monitored_resource {
+    type = "uptime_url"
+    labels = {
+      project_id = var.project_id
+      host       = "ff14.monamoe.dev"
+    }
+  }
+
+  depends_on = [google_project_service.monitoring]
+}
+
+resource "google_monitoring_alert_policy" "site_health" {
+  display_name = "FF14: website down or data out of date"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "Health check fails from more than one location"
+    condition_threshold {
+      filter          = "resource.type = \"uptime_url\" AND metric.type = \"monitoring.googleapis.com/uptime_check/check_passed\" AND metric.labels.check_id = \"${google_monitoring_uptime_check_config.site.uptime_check_id}\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 1
+      duration        = "900s" # long enough to ignore a deploy
+
+      aggregations {
+        alignment_period     = "1200s"
+        per_series_aligner   = "ALIGN_NEXT_OLDER"
+        cross_series_reducer = "REDUCE_COUNT_FALSE"
+        group_by_fields      = ["resource.label.host"]
+      }
+
+      trigger {
+        count = 1
+      }
+    }
+  }
+
+  documentation {
+    content = "Open https://ff14.monamoe.dev/health. If it says stale, the nightly update failed: ssh mona-omarchy \"journalctl --user -u ff14-sync -n 60 --no-pager\". If it does not load, the site, the tunnel or mona-omarchy is down."
+  }
+
+  notification_channels = [google_monitoring_notification_channel.email.id]
 }
